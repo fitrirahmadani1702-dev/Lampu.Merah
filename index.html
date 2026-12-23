@@ -1,0 +1,107 @@
+import time
+import random
+
+# Konfigurasi parameter dasar (dalam detik)
+WAKTU_HIJAU_MIN = 5
+WAKTU_HIJAU_MAX = 25
+WAKTU_KUNING = 3
+WAKTU_ALL_RED = 1          # Jeda aman semua merah sebelum ganti jalur
+WAKTU_PER_KENDARAAN = 1.5  # Asumsi 1 kendaraan butuh 1.5 detik untuk melintas
+LAJU_KELUAR_DETIK = 0.7    # Rata-rata kendaraan yang lolos per detik saat hijau
+
+# Nama 4 jalur persimpangan
+JALUR = ["Utara", "Timur", "Selatan", "Barat"]
+
+def hitung_durasi_hijau(jumlah_kendaraan):
+    """
+    Menghitung durasi lampu hijau secara manual berdasarkan jumlah kendaraan.
+    Rumus: Durasi = jumlah_kendaraan * WAKTU_PER_KENDARAAN
+    Dibatasi antara WAKTU_HIJAU_MIN dan WAKTU_HIJAU_MAX.
+    """
+    durasi_hitung = round(jumlah_kendaraan * WAKTU_PER_KENDARAAN)
+    if durasi_hitung < WAKTU_HIJAU_MIN:
+        return WAKTU_HIJAU_MIN
+    elif durasi_hitung > WAKTU_HIJAU_MAX:
+        return WAKTU_HIJAU_MAX
+    return durasi_hitung
+
+def tambah_kendaraan_baru(antrean, jalur_aktif=None):
+    """
+    Mensimulasikan kedatangan kendaraan baru secara acak pada tiap jalur.
+    """
+    for jalur in JALUR:
+        if jalur != jalur_aktif:
+            # Jalur merah kedatangan 0 s/d 3 kendaraan per siklus pengamatan
+            antrean[jalur] += random.randint(0, 3)
+
+def pilih_jalur_prioritas(antrean, urutan_index):
+    """
+    Memilih jalur berikutnya berdasarkan jumlah kendaraan terbanyak.
+    Jika jumlahnya sama, gunakan urutan bergiliran (Round-Robin) agar adil.
+    """
+    max_kendaraan = max(antrean.values())
+    if max_kendaraan == 0:
+        return JALUR[urutan_index % len(JALUR)]
+    
+    # Cari semua jalur yang memiliki jumlah kendaraan terbanyak
+    kandidat = [j for j, jml in antrean.items() if jml == max_kendaraan]
+    return kandidat[0]
+
+def tampilkan_status(siklus, aktif, warna, antrean, durasi=0):
+    print(f"\n[Siklus {siklus}] Lampu Aktif: {aktif} -> {warna} ({durasi} detik)")
+    status_antrean = " | ".join([f"{j}: {antrean[j]}" for j in JALUR])
+    print(f"Antrean kendaraan : {status_antrean}")
+
+def jalankan_simulasi(jumlah_siklus=6, mode_cepat=True):
+    # Kondisi awal jumlah kendaraan di masing-masing jalur
+    antrean = {
+        "Utara": 12,
+        "Timur": 5,
+        "Selatan": 18,
+        "Barat": 7
+    }
+    
+    print("=== SIMULASI KONTROL LAMPU MERAH 4 JALUR (MANUAL) ===")
+    print(f"Antrean Awal: {antrean}\n")
+    
+    # Kecepatan tampilan (0.1 detik untuk simulasi cepat, 1 detik untuk real-time)
+    jeda = 0.05 if mode_cepat else 1.0
+
+    for siklus in range(1, jumlah_siklus + 1):
+        # 1. Tentukan jalur mana yang paling padat
+        jalur_aktif = pilih_jalur_prioritas(antrean, siklus - 1)
+        jumlah_awal = antrean[jalur_aktif]
+        
+        # 2. Hitung durasi hijau secara manual
+        durasi_hijau = hitung_durasi_hijau(jumlah_awal)
+        
+        # 3. FASE HIJAU
+        tampilkan_status(siklus, jalur_aktif, "HIJAU", antrean, durasi_hijau)
+        kendaraan_keluar = 0
+        for detik in range(1, durasi_hijau + 1):
+            time.sleep(jeda)
+            # Hitung kendaraan yang berhasil lewat di jalur hijau
+            if antrean[jalur_aktif] > 0:
+                keluar_sekarang = 1 if (detik * LAJU_KELUAR_DETIK) >= (kendaraan_keluar + 1) else 0
+                if keluar_sekarang and antrean[jalur_aktif] > 0:
+                    antrean[jalur_aktif] -= 1
+                    kendaraan_keluar += 1
+        print(f"   -> {kendaraan_keluar} kendaraan lolos dari jalur {jalur_aktif}.")
+
+        # 4. FASE KUNING
+        tampilkan_status(siklus, jalur_aktif, "KUNING", antrean, WAKTU_KUNING)
+        time.sleep(WAKTU_KUNING * jeda)
+
+        # 5. FASE ALL-RED (Semua Merah untuk keselamatan persimpangan)
+        print(f"[Siklus {siklus}] ALL-RED ({WAKTU_ALL_RED} detik)")
+        time.sleep(WAKTU_ALL_RED * jeda)
+
+        # 6. Simulasikan kendaraan baru datang di jalur yang tadi merah
+        tambah_kendaraan_baru(antrean, jalur_aktif=jalur_aktif)
+
+    print("\n=== SIMULASI SELESAI ===")
+    print(f"Sisa Antrean Akhir: {antrean}")
+
+if __name__ == "__main__":
+    # Ubah mode_cepat=False jika ingin melihat hitungan detik sesuai waktu nyata
+    jalankan_simulasi(jumlah_siklus=8, mode_cepat=True)
